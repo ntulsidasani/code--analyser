@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Quality Analyzer</title>
+    <!-- Load Tailwind CSS --><script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom scrollbar styling for the code and results area */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #a7d9de; /* Pastel Blue */
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background-color: #f0fdf4; /* Pastel Mint Cream */
+        }
+        /* Inter font setup */
+        :root {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Subtle inner shadow for text areas/inputs */
+        .shadow-inner-sm {
+            box-shadow: inset 0 1px 3px 0 rgba(0, 0, 0, 0.06);
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'pastel-blue': '#a7d9de',
+                        'pastel-green': '#c6e8c6',
+                        'pastel-pink': '#f7d9d9',
+                        'pastel-yellow': '#fffacd',
+                        'pastel-purple': '#dcd0ff',
+                        'pastel-text': '#4b5563', /* Slightly darker for readability */
+                        'pastel-dark-blue': '#64a7ad',
+                        'pastel-light-gray': '#f0fdf4',
+                        'pastel-medium-gray': '#e0e7e9',
+                        'pastel-border': '#d1d5db',
+                        'pastel-success': '#8dc28d', /* Soft green for success */
+                        'pastel-error': '#e09393', /* Soft red for errors */
+                        'pastel-warning': '#ffe082', /* Soft yellow for warnings */
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-pastel-light-gray min-h-screen p-4 md:p-10 transition-colors duration-300">
+
+    <div id="app" class="max-w-6xl mx-auto">
+        <header class="text-center mb-10 pb-4 border-b-2 border-pastel-border">
+            <h1 class="text-5xl font-extrabold text-pastel-dark-blue tracking-wider mb-2 drop-shadow-md">Code Analyser</h1>
+            <p class="text-lg text-pastel-text font-light italic">find mistakes in your code.</p>
+        </header>
+
+        <!-- Main Content Area --><div class="bg-white p-6 md:p-10 rounded-[20px] shadow-[0_20px_40px_-15px_rgba(100,167,173,0.3)] border border-pastel-border/50">
+            <!-- TABS --><div class="flex border-b border-pastel-border mb-6">
+                <button id="tab-text" onclick="switchTab('text')" class="py-3 px-6 text-sm md:text-base font-semibold transition-all duration-200 focus:outline-none text-pastel-text/60 hover:text-pastel-dark-blue border-b-2 border-transparent" aria-controls="input-text-area" aria-selected="true">
+                    Paste Code
+                </button>
+                <button id="tab-github" onclick="switchTab('github')" class="py-3 px-6 text-sm md:text-base font-semibold transition-all duration-200 focus:outline-none text-pastel-text/60 hover:text-pastel-dark-blue border-b-2 border-transparent" aria-controls="input-github-area" aria-selected="false">
+                    Fetch from GitHub
+                </button>
+            </div>
+
+            <!-- TAB CONTENT: CODE INPUT --><div id="input-text-area" class="tab-content">
+                <div class="mb-4">
+                    <label for="code-source" class="block text-sm font-medium text-pastel-text mb-2">Paste your code here:</label>
+                    <textarea id="code-source" rows="15" class="w-full p-6 border border-pastel-border rounded-xl shadow-inner-sm focus:ring-4 focus:ring-pastel-purple/30 focus:border-pastel-purple text-sm font-mono custom-scrollbar bg-pastel-medium-gray/50 text-pastel-text transition duration-200" placeholder="e.g. print('Hello World')"></textarea>
+                </div>
+            </div>
+
+            <!-- TAB CONTENT: GITHUB INPUT --><div id="input-github-area" class="tab-content hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="github-owner" class="block text-sm font-medium text-pastel-text mb-1">GitHub Owner/Org</label>
+                        <input type="text" id="github-owner" class="w-full p-3 border border-pastel-border rounded-lg focus:ring-pastel-blue focus:border-pastel-blue bg-white text-pastel-text" placeholder="e.g. google">
+                    </div>
+                    <div>
+                        <label for="github-repo" class="block text-sm font-medium text-pastel-text mb-1">Repository Name</label>
+                        <input type="text" id="github-repo" class="w-full p-3 border border-pastel-border rounded-lg focus:ring-pastel-blue focus:border-pastel-blue bg-white text-pastel-text" placeholder="e.g. gemini-api-cookbook">
+                    </div>
+                    <div>
+                        <label for="github-path" class="block text-sm font-medium text-pastel-text mb-1">File Path</label>
+                        <input type="text" id="github-path" class="w-full p-3 border border-pastel-border rounded-lg focus:ring-pastel-blue focus:border-pastel-blue bg-white text-pastel-text" placeholder="e.g. examples/python/script.py">
+                    </div>
+                    <div>
+                        <label for="github-branch" class="block text-sm font-medium text-pastel-text mb-1">Branch/Ref (Optional)</label>
+                        <input type="text" id="github-branch" class="w-full p-3 border border-pastel-border rounded-lg focus:ring-pastel-blue focus:border-pastel-blue bg-white text-pastel-text" value="main" placeholder="main">
+                    </div>
+                </div>
+                <button onclick="fetchCodeFromGitHub()" class="mt-6 w-full md:w-auto px-8 py-3 bg-pastel-green text-pastel-text font-bold rounded-lg shadow-md hover:bg-pastel-success transition-all duration-300 disabled:opacity-50 flex items-center justify-center transform hover:translate-y-[-2px] hover:shadow-lg">
+                    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 0C4.477 0 0 4.484 0 10.017c0 4.417 2.865 8.163 6.83 9.497.5.092.682-.217.682-.483 0-.237-.01-.866-.013-1.7-2.782.607-3.37-1.341-3.37-1.341-.454-1.157-1.107-1.464-1.107-1.464-.908-.621.069-.608.069-.608 1.004.072 1.531 1.03 1.531 1.03.89 1.529 2.336 1.088 2.903.832.091-.645.348-1.088.632-1.338-2.22-.253-4.555-1.111-4.555-4.956 0-1.095.392-1.99 1.03-2.692-.103-.253-.448-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.574 9.574 0 0110 5.48c.85.006 1.7.12 2.474.341 1.91-1.296 2.748-1.026 2.748-1.026.546 1.378.202 2.397.099 2.65.638.702 1.028 1.597 1.028 2.692 0 3.854-2.338 4.701-4.564 4.954.359.309.678.92.678 1.855 0 1.338-.012 2.417-.012 2.747 0 .267.18.579.688.484C17.135 18.18 20 14.434 20 10.017A9.993 9.993 0 0010 0z" clip-rule="evenodd"></path></svg>
+                    Fetch Code & Populate Editor
+                </button>
+            </div>
+            
+            <!-- Controls & Actions --><div class="flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0 mt-8 pt-6 border-t border-pastel-border">
+                <div class="w-full md:w-auto">
+                    <label for="language-selector" class="block text-sm font-medium text-pastel-text mb-1">Select Language</label>
+                    <select id="language-selector" class="w-full md:w-48 p-3 border border-pastel-border rounded-lg focus:ring-pastel-blue focus:border-pastel-blue appearance-none bg-white text-pastel-text shadow-sm">
+                        <option value="python">Python</option>
+                        <option value="cpp">C++</option>
+                    </select>
+                </div>
+                
+                <button id="analyze-button" onclick="handleAnalysis()" class="w-full md:w-64 px-8 py-4 bg-pastel-blue text-white font-extrabold rounded-xl shadow-xl shadow-pastel-dark-blue/30 hover:bg-pastel-dark-blue transition-all duration-300 disabled:opacity-50 transform hover:scale-[1.03] active:scale-[0.98] ring-4 ring-pastel-blue/20">
+                    🚀 Analyze Code
+                </button>
+            </div>
+        </div>
+
+        <!-- RESULTS Area --><div class="mt-12">
+            <h2 class="text-3xl font-bold text-pastel-dark-blue mb-4">Analysis Report</h2>
+            <div id="loading-indicator" class="hidden text-center p-12 bg-pastel-yellow rounded-xl shadow-lg border border-pastel-warning/50">
+                <div class="animate-spin h-8 w-8 border-4 border-pastel-dark-blue border-t-transparent mx-auto mb-4 rounded-full"></div>
+                <p class="text-pastel-dark-blue font-medium text-lg">Analyzing code...</p>
+            </div>
+            <div id="results-container" class="bg-white border border-pastel-border p-6 rounded-xl shadow-inner min-h-[180px] custom-scrollbar overflow-y-auto max-h-96">
+                <p id="initial-message" class="text-pastel-text/70 italic text-center py-8">Analysis results will appear here after submission.</p>
+            </div>
+        </div>
+
+        <!-- Notification/Error Modal --><div id="notification-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-pastel-dark-blue/40 backdrop-blur-sm hidden" onclick="hideModal()">
+            <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-md w-full mx-4 border-t-4 border-pastel-error" onclick="event.stopPropagation()">
+                <h3 id="modal-title" class="text-xl font-bold mb-3 text-pastel-error">Error</h3>
+                <p id="modal-message" class="text-pastel-text mb-4">An unknown error occurred.</p>
+                <button onclick="hideModal()" class="w-full py-3 mt-4 bg-pastel-blue text-white font-semibold rounded-lg hover:bg-pastel-dark-blue transition-colors transform hover:shadow-lg">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set the active tab visually and functionally
+        let currentMode = 'text';
+
+        function switchTab(mode) {
+            currentMode = mode;
+
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`input-${mode}-area`).classList.remove('hidden');
+
+            // Reset all styles to inactive state
+            document.getElementById('tab-text').className = 'py-3 px-6 text-sm md:text-base font-semibold transition-all duration-200 focus:outline-none text-pastel-text/60 hover:text-pastel-dark-blue border-b-2 border-transparent';
+            document.getElementById('tab-github').className = 'py-3 px-6 text-sm md:text-base font-semibold transition-all duration-200 focus:outline-none text-pastel-text/60 hover:text-pastel-dark-blue border-b-2 border-transparent';
+            
+            // Set active tab style
+            if (mode === 'text') {
+                document.getElementById('tab-text').classList.add('text-pastel-dark-blue', 'border-pastel-blue', 'border-b-4');
+            } else {
+                document.getElementById('tab-github').classList.add('text-pastel-dark-blue', 'border-pastel-blue', 'border-b-4');
+            }
+        }
+        
+        // Initialize the default tab style
+        document.addEventListener('DOMContentLoaded', () => {
+            switchTab('text');
+        });
+
+        // --- Utility Functions ---
+
+        function showModal(title, message, isError = true) {
+            const modal = document.getElementById('notification-modal');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            document.getElementById('modal-title').className = isError ? 'text-xl font-bold mb-3 text-pastel-error' : 'text-xl font-bold mb-3 text-pastel-success';
+            // Update the border color of the modal based on success/error
+            modal.querySelector('.bg-white').classList.remove('border-t-4', 'border-pastel-error', 'border-pastel-success');
+            modal.querySelector('.bg-white').classList.add('border-t-4', isError ? 'border-pastel-error' : 'border-pastel-success');
+
+            modal.classList.remove('hidden');
+        }
+
+        function hideModal() {
+            document.getElementById('notification-modal').classList.add('hidden');
+        }
+
+        function showLoading(isLoading) {
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const analyzeButton = document.getElementById('analyze-button');
+            analyzeButton.disabled = isLoading;
+            if (isLoading) {
+                loadingIndicator.classList.remove('hidden');
+                analyzeButton.textContent = 'Processing...';
+            } else {
+                loadingIndicator.classList.add('hidden');
+                analyzeButton.textContent = ' Analyze Code';
+            }
+        }
+
+        // --- Core Logic ---
+
+        async function fetchCodeFromGitHub() {
+            const owner = document.getElementById('github-owner').value.trim();
+            const repo = document.getElementById('github-repo').value.trim();
+            const path = document.getElementById('github-path').value.trim();
+            const ref = document.getElementById('github-branch').value.trim() || 'main';
+            const codeEditor = document.getElementById('code-source');
+            
+            if (!owner || !repo || !path) {
+                showModal('Input Required', 'Please provide the GitHub Owner, Repository, and File Path.', true);
+                return;
+            }
+
+            showLoading(true);
+
+            try {
+                const response = await fetch('/github_file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ owner, repo, path, ref })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    codeEditor.value = data.content;
+                    
+                    // Simple logic to guess language from path extension
+                    const ext = path.split('.').pop().toLowerCase();
+                    const langSelector = document.getElementById('language-selector');
+                    if (ext === 'py') {
+                        langSelector.value = 'python';
+                    } else if (['cpp', 'cc', 'cxx', 'h', 'hpp'].includes(ext)) {
+                        langSelector.value = 'cpp';
+                    } else {
+                        // Default to python if unknown or set by the user
+                    }
+
+                    showModal('File Fetched', 'Code successfully loaded into the editor! You can now analyze it.', false);
+                    switchTab('text'); // Switch back to code view
+                } else {
+                    showModal('GitHub Error', data.error || data.details || 'Could not fetch file. Check the path and repository details.', true);
+                }
+            } catch (error) {
+                console.error("Fetch Error:", error);
+                showModal('Network Error', 'A network issue occurred while connecting to the backend.', true);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function analyzeCode(source, language) {
+            showLoading(true);
+            const resultsContainer = document.getElementById('results-container');
+            document.getElementById('initial-message').classList.add('hidden');
+            resultsContainer.innerHTML = '';
+            
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ language, source })
+                });
+
+                const resultData = await response.json();
+
+                if (response.ok) {
+                    displayResults(resultData, language);
+                } else {
+                    // This handles Flask errors like "Language not supported"
+                    displayError(resultData.error || 'Unknown analysis error occurred.');
+                }
+            } catch (error) {
+                console.error("Analysis Error:", error);
+                displayError('A network error occurred during analysis.');
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        function handleAnalysis() {
+            const codeSource = document.getElementById('code-source').value;
+            const language = document.getElementById('language-selector').value;
+
+            if (codeSource.trim() === '') {
+                showModal('Input Required', 'Please paste or fetch code before running the analysis.', true);
+                return;
+            }
+            
+            analyzeCode(codeSource, language);
+        }
+
+        function displayResults(results, language) {
+            const container = document.getElementById('results-container');
+            container.innerHTML = ''; // Clear previous results
+
+            let htmlContent = '';
+            let errorCount = 0;
+
+            for (const [category, messages] of Object.entries(results)) {
+                if (messages && messages.length > 0) {
+                    errorCount += messages.length;
+                    
+                    // Format category title
+                    const formattedCategory = category.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                    
+                    // Enhanced result item styling
+                    htmlContent += `
+                        <div class="mb-6 p-4 border border-pastel-border rounded-xl bg-pastel-medium-gray/50 shadow-md">
+                            <h3 class="text-xl font-bold text-pastel-error mb-3 border-l-4 border-pastel-error pl-3">${formattedCategory} (${messages.length} Issues)</h3>
+                            <ul class="list-disc pl-5 space-y-2 text-pastel-text">
+                                ${messages.map(msg => `<li class="text-sm leading-relaxed">${msg}</li>`).join('')}
+                            </ul>
+                        </div>
+                    `;
+                }
+            }
+
+            if (errorCount === 0) {
+                container.innerHTML = `
+                    <div class="text-center p-8 bg-pastel-success/20 border-2 border-pastel-success rounded-xl shadow-lg">
+                        <p class="text-4xl mb-4">✨</p>
+                        <p class="text-2xl font-extrabold text-pastel-dark-blue mb-2">Code Looks Fantastic!</p>
+                        <p class="text-pastel-text font-medium">The ${language.toUpperCase()} code passed all checks with zero critical issues.</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="mb-6 p-4 bg-pastel-error/20 border-2 border-pastel-error rounded-xl shadow-lg">
+                        <p class="text-lg font-bold text-pastel-error">${errorCount} Total Issues Found in ${language.toUpperCase()} Code. Review the report below:</p>
+                    </div>
+                    ${htmlContent}
+                `;
+            }
+        }
+
+        function displayError(message) {
+            const container = document.getElementById('results-container');
+            container.innerHTML = `
+                <div class="p-6 bg-pastel-error/20 border-2 border-pastel-error rounded-xl">
+                    <p class="text-xl font-bold text-pastel-error mb-1">Analysis Failed</p>
+                    <p class="text-pastel-text">${message}</p>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
